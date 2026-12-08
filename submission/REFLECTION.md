@@ -1,12 +1,12 @@
-# Phản tư (reflection) Day 22
+# Phản tư Day 22
 
 | Câu hỏi | Trả lời |
 |---|---|
-| 1 · Với p̂ = 0,95 và G = 8, xác suất một nhóm là zero-std bằng bao nhiêu, và gradient của nhóm đó bằng bao nhiêu khi beta = 0 (không có KL penalty)? So với `frac_reward_zero_std` khi có log từ run GPU. | _(điền)_ |
-| 2 · Điểm tăng chủ yếu nhờ đúng format hay nhờ tính đúng hơn? Tính accuracy chỉ trên các completion đạt format C1, tức P(đúng | đạt C1), và trích kết quả nếu có run GPU. | _(điền)_ |
-| 3 · Vì sao xếp hạng checkpoint theo pass@1 và theo pass@4 có thể khác nhau? Liên hệ entropy và bảng checkpoint khi có run GPU. | _(điền)_ |
-| 4 · CI 95% DAPO − GRPO chứa 0 hay không khi có run? Xấp xỉ sai số chuẩn (standard error) với 200 bài và nêu giả định để ước lượng cỡ mẫu cho 3 điểm phần trăm. | _(điền)_ |
-| 5 · Dữ liệu, loss, clip, mask và reward cùng đổi. Có thể kết luận đến đâu và phép đối chứng kế tiếp trên dev là gì? | _(điền)_ |
-| 6 · Nếu dùng verifier yếu để chấm reward khi train, metric nào báo động? Vì sao reward train tăng chưa đủ để kết luận? | _(điền)_ |
-| 7 · Với tác vụ thực tế nào nên chọn RLVR, SFT hoặc DPO? Nêu tín hiệu có thể thu, theo slide 92 bài giảng Day 22. | _(điền)_ |
-| Khai báo AI · Công cụ, phần việc đã dùng, cách kiểm lại hoặc ghi không dùng | _(điền)_ |
+| 1 · Zero-std | Xác suất cả 8 mẫu cùng đúng hoặc cùng sai là 0,95⁸ + 0,05⁸ ≈ 66,34%. Nhóm có reward bằng nhau cho advantage bằng 0, nên gradient của loss policy bằng 0 với beta = 0. Đối chiếu log GPU: CHƯA ĐO, chờ Colab. |
+| 2 · Format và độ đúng | Tính P(đúng khi đạt C1) bằng số completion đúng chia cho số completion có định dạng C1, trên cùng tập completion. So tỷ lệ này cùng format rate giữa ba model để thấy yếu tố nào cải thiện. CHƯA ĐO, chờ completion Colab. |
+| 3 · pass@1 và pass@4 | pass@1 đo cơ hội đúng trong một mẫu, còn pass@4 đo cơ hội có ít nhất một mẫu đúng. Ví dụ, model A đúng 65% trên một nửa số bài và 0% trên nửa còn lại, model B đúng 30% trên mọi bài. Với các lượt độc lập, A dẫn pass@1 nhưng B dẫn pass@4. Entropy cao hơn có thể tăng độ đa dạng, nhưng mẫu đa dạng chỉ hữu ích khi có thêm lời giải đúng. Xếp hạng thực tế: CHƯA ĐO. |
+| 4 · CI và cỡ mẫu | CI DAPO − GRPO: CHƯA ĐO. Với 200 cặp, sai số chuẩn xấp xỉ s_delta/√200. Ví dụ nếu s_delta = 0,5 và các cặp độc lập, SE khoảng 3,54 điểm phần trăm. Để nửa độ rộng CI 95% khoảng 3 điểm phần trăm theo xấp xỉ chuẩn, cần khoảng (1,96 × 0,5 / 0,03)² ≈ 1.068 cặp. Đây là giả định minh họa, không phải số đo. |
+| 5 · Đối chứng | Chênh lệch chỉ mô tả hiệu ứng của toàn bộ thiết lập. Trên dev, giữ seed, mẫu train, reward và cách decode cố định rồi đổi riêng Clip-Higher. So pass@k và tỷ lệ token bị clip. Sau đó lặp lại với nhiều seed để xem kết quả có ổn định. |
+| 6 · Reward hacking | Theo dõi chênh lệch pass@1 giữa verifier yếu và C1 cùng FPR trên tập ca âm. Reward train tăng có thể do model đặt một con số dễ được verifier yếu chấp nhận dù đáp án thực tế sai. |
+| 7 · Chọn phương pháp | Dùng RLVR cho bài tính tồn kho khi có đáp án chuẩn và verifier tự động. Dùng SFT để học quy trình lập biên bản từ mẫu do chuyên gia viết. Dùng DPO khi người đánh giá chọn được câu giải thích rõ hơn trong hai câu trả lời, và khó viết verifier cho chất lượng diễn đạt. |
+| Khai báo AI | Dùng Codex để đọc tài liệu, triển khai mã CP1–CP5, thêm ca hồi quy và soạn báo cáo. Đối chiếu bằng kiểm tra checkpoint, tính lại dự đoán zero-std và FPR từ dữ liệu repo. |

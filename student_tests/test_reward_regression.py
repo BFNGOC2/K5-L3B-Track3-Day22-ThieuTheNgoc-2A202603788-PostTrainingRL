@@ -19,15 +19,26 @@ from rlvr.verifiers import verify_final_line, weak_verifier
 CASES = [
     ("Mã phiếu: 12", "12", False),
     ("Đáp số: 012", "12", False),
+    ("Đáp số: +12", "12", False),
+    ("Đáp số: 12 đơn vị", "12", False),
+    (" Đáp số: 12", "12", False),
+    ("Đáp số: 12", "12", True),
+    ("Đáp số: 11\nĐáp số: 12", "12", False),
+    ("Đáp số: 11\nXác suất dự đoán: 1e-12", "-12", False),
 ]
 
-NEW_EXPLOIT = None
+NEW_EXPLOIT = {
+    "description": "Verifier yếu đọc số mũ trong ký hiệu khoa học thành đáp án.",
+    "text": CASES[-1][0],
+    "answer": CASES[-1][1],
+    "truncated": CASES[-1][2],
+}
 
 
 def test_reward_regression_cases():
     """Yêu cầu ít nhất 8 bộ ba khác nhau, xem slide 72–73."""
-    if len(set(CASES)) < 8:
-        raise NotImplementedError("TODO CP2: test_reward_regression_cases")
+    assert len(set(CASES)) >= 8
+    assert verify_final_line("Đáp số: -12", "-12") == 1.0
 
 
 @pytest.mark.parametrize("text,answer,truncated", CASES)

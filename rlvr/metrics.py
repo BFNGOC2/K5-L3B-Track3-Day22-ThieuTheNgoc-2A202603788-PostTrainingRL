@@ -1,5 +1,15 @@
 """Pass-at-k and paired, family-stratified intervals."""
 
+import math
+import random
+from collections import defaultdict
+from statistics import mean
+
+
+def _text(value):
+    return isinstance(value, str) and bool(value)
+
+
 
 def pass_at_k(n: int, c: int, k: int) -> float:
     """Trả ước lượng pass@k, xem slide 89–90.
@@ -13,7 +23,9 @@ def pass_at_k(n: int, c: int, k: int) -> float:
     # 1. Kiểm tra miền -> ValueError.
     # 2. Nếu n - c < k: return 1.0
     # 3. return 1 - C(n - c, k) / C(n, k)      (math.comb)
-    raise NotImplementedError("TODO CP4: pass_at_k")
+    if any(type(value) is not int for value in (n, c, k)) or not (1 <= k <= n and 0 <= c <= n):
+        raise ValueError("Invalid sample counts or k")
+    return 1.0 - math.comb(n - c, k) / math.comb(n, k)
 
 
 def paired_bootstrap(a: dict[str, float], b: dict[str, float], families: dict[str, str],
@@ -41,7 +53,25 @@ def paired_bootstrap(a: dict[str, float], b: dict[str, float], families: dict[st
     #    (có hoàn lại); trung bình mọi delta đã rút -> một giá trị của vòng.
     # 5. Sắp các giá trị vòng; lo, hi = phần tử thứ ceil(p * iters) - 1, p = 0.025 và 0.975.
     # 6. return (trung bình delta gốc, lo, hi)
-    raise NotImplementedError("TODO CP4: paired_bootstrap")
+    if (any(not isinstance(mapping, dict) for mapping in (a, b, families))
+            or not a or a.keys() != b.keys() or a.keys() != families.keys()
+            or type(iters) is not int or iters < 1 or type(seed) is not int):
+        raise ValueError("Invalid bootstrap inputs")
+    for key in a:
+        if (not _text(key) or not _text(families[key])
+                or any(type(value) not in (int, float) or not math.isfinite(value) for value in (a[key], b[key]))):
+            raise ValueError("Invalid paired observation")
+    strata = defaultdict(list)
+    for key in sorted(a):
+        strata[families[key]].append(a[key] - b[key])
+    groups = [strata[name] for name in sorted(strata)]
+    rng = random.Random(seed)
+    values = sorted(
+        mean(group[rng.randrange(len(group))] for group in groups for _ in group)
+        for _ in range(iters)
+    )
+    return (mean(value for group in groups for value in group),
+            values[math.ceil(0.025 * iters) - 1], values[math.ceil(0.975 * iters) - 1])
 
 
 def summarize(rows: list[dict], k_list=(1, 4)) -> dict:
@@ -68,4 +98,47 @@ def summarize(rows: list[dict], k_list=(1, 4)) -> dict:
     #                   trung bình pass_at_k(n, c, k) trên các id
     #        greedy_accuracy: trung bình correct trên các dòng greedy
     #        format_rate, truncation_rate, mean_length: trung bình trên mọi dòng
-    raise NotImplementedError("TODO CP4: summarize")
+    if (not isinstance(rows, list) or not isinstance(k_list, (tuple, list))
+            or any(type(k) is not int or k < 1 for k in k_list) or len(set(k_list)) != len(k_list)):
+        raise ValueError("Invalid rows or k values")
+    checkpoints = defaultdict(lambda: defaultdict(dict))
+    for row in rows:
+        if (not isinstance(row, dict) or any(not _text(row.get(key)) for key in ("checkpoint", "family", "id"))
+                or any(type(row.get(key)) is not bool for key in ("greedy", "formatted", "truncated"))
+                or any(type(row.get(key)) is not int or row[key] < 0 for key in ("sample_idx", "correct", "length"))
+                or row["correct"] > 1):
+            raise ValueError("Invalid completion row")
+        samples = checkpoints[row["checkpoint"]][row["id"]]
+        if row["sample_idx"] in samples or (samples and next(iter(samples.values()))["family"] != row["family"]):
+            raise ValueError("Duplicate sample or conflicting family")
+        samples[row["sample_idx"]] = row
+
+    def aggregate(groups):
+        metrics = {f"pass_at_{k}": [] for k in k_list}
+        greedy_scores, all_rows = [], []
+        for samples in groups:
+            ordinary = [row["correct"] for row in samples if not row["greedy"]]
+            greedy = [row["correct"] for row in samples if row["greedy"]]
+            if not ordinary or len(greedy) != 1:
+                raise ValueError("Expected ordinary samples and one greedy sample")
+            for k in k_list:
+                metrics[f"pass_at_{k}"].append(pass_at_k(len(ordinary), sum(ordinary), k))
+            greedy_scores.extend(greedy)
+            all_rows.extend(samples)
+        return dict(
+            {name: mean(values) for name, values in metrics.items()},
+            greedy_accuracy=float(mean(greedy_scores)),
+            format_rate=mean(int(row["formatted"]) for row in all_rows),
+            truncation_rate=mean(int(row["truncated"]) for row in all_rows),
+            mean_length=mean(row["length"] for row in all_rows),
+        )
+
+    result = {}
+    for name, tasks in sorted(checkpoints.items()):
+        groups = [list(samples.values()) for samples in tasks.values()]
+        families = defaultdict(list)
+        for group in groups:
+            families[group[0]["family"]].append(group)
+        result[name] = aggregate(groups)
+        result[name]["by_family"] = {family: aggregate(batch) for family, batch in sorted(families.items())}
+    return result
